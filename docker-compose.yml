@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # ==========================================
+  # SERVICIO 1: Base de Datos SQL (PostgreSQL)
+  # ==========================================
+  postgres_db:
+    image: postgres:15-alpine
+    container_name: pocketguard_postgres
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Persistencia de datos (para que no se borren al apagar)
+      - postgres_data:/var/lib/postgresql/data
+      
+      # ¡IMPORTANTE! Aquí cargamos tus 3 scripts SQL
+      # Docker ejecutará todo lo que encuentre en ./db en orden alfabético
+      - ./db:/docker-entrypoint-initdb.d
+
+  # ==========================================
+  # SERVICIO 2: Base de Datos NoSQL (MongoDB)
+  # ==========================================
+  mongo_db:
+    image: mongo:6.0
+    container_name: pocketguard_mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+
+  # ==========================================
+  # SERVICIO 3: Panel Visual para Mongo
+  # ==========================================
+  mongo_express:
+    image: mongo-express
+    container_name: pocketguard_mongo_express
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      # Credenciales para entrar al panel web
+      ME_CONFIG_MONGODB_ADMINUSERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      # Conexión interna con el contenedor de mongo
+      ME_CONFIG_MONGODB_URL: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo_db:27017/
+    depends_on:
+      - mongo_db
+
+# Definición de volúmenes persistentes
+volumes:
+  postgres_data:
+  mongo_data:
