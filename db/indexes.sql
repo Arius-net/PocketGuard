@@ -1,22 +1,24 @@
 -- ==================================================
--- 2. CREACIÓN DE ÍNDICES (OPTIMIZACIÓN)
+-- POCKETGUARD: ÍNDICES DE RENDIMIENTO
 -- ==================================================
 
--- 2.1. Optimización de Login y Búsqueda de Usuarios
-CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active);
+-- 1. Búsquedas de usuario y login (Alta frecuencia)
+CREATE INDEX IF NOT EXISTS idx_users_email_active ON users(email) WHERE is_active = TRUE;
 
--- 2.2. Optimización Crítica para el Cron Job (Alertas Diarias)
--- Este índice permite encontrar RAPIDÍSIMO a quién hay que cobrarle hoy.
-CREATE INDEX IF NOT EXISTS idx_subs_next_payment_active 
-ON subscriptions(next_payment_date, is_active);
+-- 2. Optimización para el Dashboard (Filtro por usuario y orden por fecha)
+-- Este índice acelera drásticamente la vista vw_active_subscriptions
+CREATE INDEX IF NOT EXISTS idx_subs_user_date ON subscriptions(user_id, next_payment_date) 
+WHERE is_active = TRUE AND deleted_at IS NULL;
 
--- 2.3. Optimización de Relaciones (Foreign Keys)
--- Vital para cuando pides "Dame todas las suscripciones del Usuario X"
-CREATE INDEX IF NOT EXISTS idx_subs_user_id ON subscriptions(user_id);
-CREATE INDEX IF NOT EXISTS idx_payment_methods_user ON payment_methods(user_id);
-CREATE INDEX IF NOT EXISTS idx_budgets_user_period ON budgets(user_id, period_month, period_year);
+-- 3. Motor de Notificaciones (Búsqueda de pagos próximos)
+-- Ayuda al worker de Node.js a encontrar a quién alertar hoy
+CREATE INDEX IF NOT EXISTS idx_subs_alert_scan ON subscriptions(next_payment_date) 
+WHERE is_active = TRUE AND deleted_at IS NULL;
 
--- 2.4. Optimización de Categorías
--- Para agrupar gastos rápidamente en el Dashboard.
-CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id);
+-- 4. Llaves Foráneas (Postgres no indexa FKs por defecto, esto acelera los JOINs)
+CREATE INDEX IF NOT EXISTS idx_subs_category ON subscriptions(category_id);
+CREATE INDEX IF NOT EXISTS idx_subs_card ON subscriptions(used_card_id);
+CREATE INDEX IF NOT EXISTS idx_card_user ON used_card(user_id);
+
+-- 5. Búsqueda por categorías (Para reportes por tipo de gasto)
+CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id) WHERE deleted_at IS NULL;
